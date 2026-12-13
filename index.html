@@ -1,0 +1,390 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffcc00">
+<title>ABS EXPRESS Delivery Organizer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<style>
+:root {
+  --yellow:#ffcc00;
+  --black:#171717;
+  --bg:#f4f4f4;
+  --green:#16834a;
+  --red:#c62828;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--black);
+  font-family:Arial,Tahoma,sans-serif
+}
+header{
+  background:var(--yellow);padding:20px 15px;
+  box-shadow:0 2px 8px #0002
+}
+.brand{
+  max-width:850px;margin:auto;display:flex;
+  align-items:center;gap:13px
+}
+.logo{
+  background:var(--black);color:var(--yellow);
+  width:58px;height:58px;border-radius:14px;
+  display:grid;place-items:center;font-weight:900;
+  font-size:20px
+}
+h1{font-size:20px;margin:0 0 5px}
+header p{margin:0;font-size:12px}
+main{max-width:850px;margin:18px auto;padding:0 12px 35px}
+.panel{
+  background:white;border-radius:15px;padding:16px;
+  margin-bottom:14px;box-shadow:0 2px 10px #0000000c
+}
+h2{font-size:17px;margin:0 0 13px}
+textarea{
+  width:100%;min-height:125px;padding:12px;
+  border:1px solid #ccc;border-radius:10px;
+  font:15px/1.8 Arial;resize:vertical
+}
+button{
+  border:0;border-radius:10px;padding:11px 14px;
+  font-weight:bold;cursor:pointer;font-size:13px
+}
+button:disabled{opacity:.5}
+.yellow{background:var(--yellow);color:#171717}
+.dark{background:#171717;color:white}
+.green{background:var(--green);color:white}
+.red{background:#ffe5e5;color:var(--red)}
+.light{background:#eee;color:#222}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.hint{font-size:12px;color:#666;line-height:1.7}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#f5f5f5;padding:12px 5px;text-align:center;border-radius:11px}
+.stat b{display:block;font-size:25px}
+.stat span{font-size:12px;color:#666}
+.shipment{
+  display:flex;justify-content:space-between;align-items:center;
+  gap:10px;padding:13px 0;border-bottom:1px solid #eee
+}
+.shipment:last-child{border:0}
+.shipment.done .ship-name{
+  text-decoration:line-through;color:#888
+}
+.ship-name{font-weight:bold}
+.ship-status{font-size:12px;color:#777;margin-top:5px}
+.ship-buttons{display:flex;gap:6px;flex-wrap:wrap}
+.ship-buttons button{padding:8px 10px;font-size:12px}
+.empty{text-align:center;color:#888;padding:25px 5px}
+.topline{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:8px;flex-wrap:wrap
+}
+footer{text-align:center;color:#888;font-size:11px;padding:15px}
+@media(max-width:520px){
+  .shipment{display:block}
+  .ship-buttons{margin-top:10px}
+  .stats{gap:5px}
+  .stat b{font-size:21px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">ABS</div>
+    <div>
+      <h1>ABS EXPRESS</h1>
+      <p>Delivery Organizer — منظّم الشحنات</p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>🎙️ تسجيل العناوين بالصوت</h2>
+    <textarea id="transcript"
+      placeholder="اكتب العناوين أو اضغط ابدأ التسجيل...&#10;مثال: شارع 12 عمارة 5"></textarea>
+    <p class="hint">
+      قل كل عنوان في سطر، واذكر رقم الشارع ثم رقم العمارة.
+      راجع النص قبل إضافة الشحنات.
+    </p>
+    <div class="actions">
+      <button class="yellow" id="recordBtn">🎙️ ابدأ التسجيل</button>
+      <button class="dark" id="addBtn">ترتيب وإضافة الشحنات</button>
+      <button class="light" id="clearTextBtn">مسح النص</button>
+    </div>
+    <p class="hint" id="status">جاهز.</p>
+  </section>
+
+  <section class="panel">
+    <h2>📦 ملخص الشحنات</h2>
+    <div class="stats">
+      <div class="stat"><b id="total">0</b><span>الإجمالي</span></div>
+      <div class="stat"><b id="delivered">0</b><span>تم التسليم</span></div>
+      <div class="stat"><b id="remaining">0</b><span>المتبقي</span></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="topline">
+      <h2 style="margin:0">🗂️ قائمة التوصيل</h2>
+      <div class="actions" style="margin:0">
+        <button class="light" id="sortBtn">ترتيب</button>
+        <button class="red" id="deleteAllBtn">حذف الكل</button>
+      </div>
+    </div>
+    <div id="list">
+      <div class="empty">لا توجد شحنات حتى الآن.</div>
+    </div>
+  </section>
+
+  <footer>ABS EXPRESS • بياناتك محفوظة على هذا الجهاز</footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let shipments = [];
+let recognition = null;
+let recording = false;
+
+function saveData(){
+  localStorage.setItem("abs_express_shipments",JSON.stringify(shipments));
+}
+
+function loadData(){
+  try{
+    shipments=JSON.parse(
+      localStorage.getItem("abs_express_shipments")||"[]"
+    );
+  }catch(e){shipments=[]}
+  render();
+}
+
+function sortShipments(){
+  shipments.sort((a,b)=>
+    a.street-b.street || a.building-b.building
+  );
+}
+
+function parseLine(line){
+  const numbers=line.match(/\d+/g);
+  if(!numbers || numbers.length<2) return null;
+
+  return {
+    id:Date.now()+Math.random(),
+    street:Number(numbers[0]),
+    building:Number(numbers[1]),
+    delivered:false
+  };
+}
+
+function addShipments(){
+  const lines=$("transcript").value
+    .split(/\n|،|;/)
+    .map(x=>x.trim())
+    .filter(Boolean);
+
+  const parsed=lines.map(parseLine).filter(Boolean);
+
+  if(!parsed.length){
+    alert("لم أجد عناوين واضحة. مثال: شارع 12 عمارة 5");
+    return;
+  }
+
+  shipments.push(...parsed);
+  sortShipments();
+  saveData();
+  render();
+
+  $("transcript").value="";
+  $("status").textContent="تمت إضافة "+parsed.length+" شحنة.";
+
+  if(parsed.length!==lines.length){
+    alert("تم تجاهل بعض السطور التي لم يظهر فيها رقم الشارع ورقم العمارة بوضوح.");
+  }
+}
+
+function render(){
+  const done=shipments.filter(s=>s.delivered).length;
+
+  $("total").textContent=shipments.length;
+  $("delivered").textContent=done;
+  $("remaining").textContent=shipments.length-done;
+
+  const list=$("list");
+  list.innerHTML="";
+
+  if(!shipments.length){
+    list.innerHTML='<div class="empty">لا توجد شحنات حتى الآن.</div>';
+    return;
+  }
+
+  shipments.forEach((s,index)=>{
+    const item=document.createElement("div");
+    item.className="shipment"+(s.delivered?" done":"");
+
+    const info=document.createElement("div");
+    const name=document.createElement("div");
+    name.className="ship-name";
+    name.textContent=
+      (index+1)+". شارع "+s.street+" — عمارة "+s.building;
+
+    const status=document.createElement("div");
+    status.className="ship-status";
+    status.textContent=s.delivered?"تم التسليم":"لم يتم التسليم";
+    info.append(name,status);
+
+    const controls=document.createElement("div");
+    controls.className="ship-buttons";
+
+    const toggle=document.createElement("button");
+    toggle.className=s.delivered?"light":"green";
+    toggle.textContent=s.delivered?"إلغاء التسليم":"تم التسليم";
+    toggle.onclick=()=>{
+      s.delivered=!s.delivered;
+      saveData();
+      render();
+    };
+
+    const edit=document.createElement("button");
+    edit.className="light";
+    edit.textContent="تعديل";
+    edit.onclick=()=>editShipment(s.id);
+
+    const remove=document.createElement("button");
+    remove.className="red";
+    remove.textContent="حذف";
+    remove.onclick=()=>{
+      shipments=shipments.filter(x=>x.id!==s.id);
+      saveData();
+      render();
+    };
+
+    controls.append(toggle,edit,remove);
+    item.append(info,controls);
+    list.append(item);
+  });
+}
+
+function editShipment(id){
+  const s=shipments.find(x=>x.id===id);
+  if(!s)return;
+
+  const street=prompt("رقم الشارع:",s.street);
+  if(street===null)return;
+
+  const building=prompt("رقم العمارة:",s.building);
+  if(building===null)return;
+
+  if(street.trim()==="" || building.trim()==="" ||
+     !Number.isFinite(Number(street)) ||
+     !Number.isFinite(Number(building))){
+    alert("من فضلك اكتب أرقام صحيحة.");
+    return;
+  }
+
+  s.street=Number(street);
+  s.building=Number(building);
+  sortShipments();
+  saveData();
+  render();
+}
+
+function startRecording(){
+  const Speech=window.SpeechRecognition||
+               window.webkitSpeechRecognition;
+
+  if(!Speech){
+    alert("التسجيل الصوتي غير مدعوم في هذا المتصفح.");
+    return;
+  }
+
+  if(recording){
+    recognition.stop();
+    return;
+  }
+
+  // مهم: كل جلسة تسجيل تبدأ بنص جديد تماماً.
+  $("transcript").value="";
+  $("status").textContent="جاري تشغيل الميكروفون...";
+
+  let sessionText="";
+
+  recognition=new Speech();
+  recognition.lang="ar-EG";
+  recognition.continuous=true;
+  recognition.interimResults=true;
+
+  recognition.onstart=()=>{
+    recording=true;
+    $("recordBtn").textContent="إيقاف التسجيل";
+    $("status").textContent="جاري الاستماع...";
+  };
+
+  recognition.onresult=(event)=>{
+    let temporary="";
+
+    for(let i=event.resultIndex;i<event.results.length;i++){
+      const words=event.results[i][0].transcript;
+
+      if(event.results[i].isFinal){
+        sessionText+=words.trim()+"\n";
+      }else{
+        temporary+=words;
+      }
+    }
+
+    $("transcript").value=sessionText+temporary;
+  };
+
+  recognition.onerror=(event)=>{
+    $("status").textContent="مشكلة في التسجيل: "+event.error;
+  };
+
+  recognition.onend=()=>{
+    recording=false;
+    $("recordBtn").textContent="🎙️ ابدأ التسجيل";
+    if(!$("status").textContent.includes("مشكلة")){
+      $("status").textContent=
+        "انتهى التسجيل. راجع العناوين ثم اضغط ترتيب وإضافة الشحنات.";
+    }
+  };
+
+  recognition.start();
+}
+
+$("recordBtn").onclick=startRecording;
+$("addBtn").onclick=addShipments;
+
+$("clearTextBtn").onclick=()=>{
+  $("transcript").value="";
+  $("status").textContent="تم مسح النص.";
+};
+
+$("sortBtn").onclick=()=>{
+  sortShipments();
+  saveData();
+  render();
+};
+
+$("deleteAllBtn").onclick=()=>{
+  if(confirm("هل تريد حذف كل الشحنات؟")){
+    shipments=[];
+    saveData();
+    render();
+  }
+};
+
+loadData();
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
